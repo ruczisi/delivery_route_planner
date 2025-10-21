@@ -1,0 +1,512 @@
+body {
+    background: #0a1a3a;
+    color: #f5f7fa;
+    font-family: 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', Arial, sans-serif;
+}
+.main-container {
+    background: transparent;
+    box-shadow: none;
+    padding: 0;
+    margin: 0 auto;
+    max-width: 1200px;
+}
+.section {
+    margin-bottom: 32px;
+}
+.section-title {
+    text-align: center;
+}
+.section-title h2 {
+    color: #e0e6f6;
+    font-size: 1.6rem;
+    font-weight: bold;
+}
+.map-section {
+    height: 600px;
+    margin-bottom: 24px;
+    background: #eaf6ff;
+    text-align: center;
+}
+#map {
+    width: 100%;
+    height: 100%;
+}
+.upload-btn {
+    display: inline-block;
+    width: 260px;
+}
+.input-base {
+    width: 260px;
+    margin: 0 16px;
+}
+.ml-16 {
+    margin-left: 16px;
+}
+.mt-16 {
+    margin-top: 16px;
+}
+.ml-24 {
+    margin-left: 24px;
+}
+.table-full {
+    width: 100%;
+}
+.summary-row {
+    margin: 12px 0;
+}
+.mb-8 {
+    margin-bottom: 8px;
+}
+.ml-8 {
+    margin-left: 8px;
+}
+.row-geocode-fail {
+    background: #ffeaea !important;
+    color: #d32f2f !important;
+}
+
+/* 上传页面美化样式 */
+.upload-step .upload-panel {
+    display: flex;
+    gap: 32px;
+    align-items: flex-start;
+    margin-bottom: 16px;
+}
+.upload-step .upload-left {
+    flex: 0 0 320px;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+}
+.upload-step .upload-btn {
+    width: 320px;
+    height: 120px;
+    margin-bottom: 16px;
+}
+.upload-step .upload-right {
+    flex: 1;
+    background: #fafbfc;
+    border-radius: 8px;
+    box-shadow: 0 2px 8px #eee;
+    padding: 12px;
+}
+.step-block {
+    background: #fff;
+    border-radius: 8px;
+    box-shadow: 0 2px 8px #eee;
+    padding: 24px 32px;
+    margin-bottom: 24px;
+}
+.param-form {
+    max-width: 480px;
+    margin: 0 auto;
+}
+.el-button {
+    border-radius: 8px;
+    font-weight: 500;
+}
+.el-table {
+    background: #fcfcfc;
+    color: #223366;
+    font-size: 15px;
+    font-weight: 500;
+    border-radius: 8px;
+    box-shadow: 0 2px 12px rgba(10,26,58,0.12);
+}
+.el-table th {
+    background:#fcfcfc ;
+    color:#1a2a4a;
+    font-size: 16px;
+    font-weight: bold;
+}
+.el-table td {
+    color: #1a2a4a;
+    font-size: 15px;
+    font-weight: 500;
+    background: #fcfcfc;
+}
+.el-link {
+    color: #4ea1ff;
+    font-weight: 500;
+}
+
+.el-input, .el-date-picker {
+    background: #1a2a4a;
+    color: #f5f7fa;
+    border-radius: 6px;
+}
+.logo-img {
+    height: 60px;
+    margin-right: 16px;
+}
+
+/* 分页统计信息美化 */
+.pagination-info {
+    margin-top: 8px;
+    color: #223366;
+    font-size: 15px;
+    text-align: right;
+}
+
+.stock-form {
+    display: flex;
+    align-items: center;
+    gap: 0;
+    padding: 0;
+    background: transparent;
+    box-shadow: none;
+}
+.stock-input {
+    flex: 1;
+    height: 48px;
+    font-size: 18px;
+    border-radius: 12px 12px 12px 12px;
+}
+.stock-btn {
+    height: 48px;
+    border-radius: 12px 12px 12px 12px;
+    font-size: 18px;
+    margin-left: 1px;
+    min-width: 100px;
+    background: #409EFF;
+    color: #fff;
+    font-weight: 600;
+}
+.stock-title-row {
+    text-align: center;
+    font-size: 1.3rem;
+    font-weight: 600;
+    color: #223366;
+    margin-bottom: 8px;
+}
+.stock-name {
+    font-size: 1.3rem;
+    font-weight: 600;
+    color: #409EFF;
+}
+.stock-code {
+    font-size: 1.1rem;
+    color: #888;
+    margin-left: 8px;
+}
+.stock-price-row {
+    text-align: center;
+    font-size: 2rem;
+    font-weight: bold;
+    color: #409EFF;
+    margin-bottom: 12px;
+    display: flex;
+    align-items: baseline;
+    justify-content: center;
+    gap: 18px;
+}
+.stock-price-change.up {
+    color: #2ecc71;
+    font-size: 1.2rem;
+    font-weight: 600;
+}
+.stock-price-change.down {
+    color: #e74c3c;
+    font-size: 1.2rem;
+    font-weight: 600;
+}
+.stock-price-label {
+    font-size: 1rem;
+    color: #888;
+    margin-left: 12px;
+}
+.stock-tabs {
+    margin-top: 24px;
+}
+.chart-box {
+    width: 100%;
+    max-width: 900px;
+    height: 400px;
+    margin: 0 auto;
+    background: #fff;
+    border-radius: 8px;
+    box-shadow: 0 1px 6px rgba(0,0,0,0.04);
+}
+
+.mt-32 {
+    margin-top: 32px;
+}
+.text-center {
+    text-align: center;
+}
+
+/* 投资助手页面整体布局 */
+.invest-assistant-container {
+  max-width: 900px;
+  margin: 32px auto;
+  background: #fff;
+  border-radius: 16px;
+  box-shadow: 0 4px 24px rgba(0,0,0,0.08);
+  padding: 32px 24px 24px 24px;
+}
+.ia-menu {
+  margin-bottom: 32px;
+  text-align: center;
+}
+.ia-menu-group .el-radio-button__inner {
+    font-size: 1.1rem;
+    padding: 0 32px;
+}
+.ia-menu-group .el-radio-button.is-active .el-radio-button__inner {
+    background: #409EFF;
+    color: #fff;
+    box-shadow: 0 2px 8px rgba(64,158,255,0.12);
+}
+.ia-section {
+  margin-bottom: 24px;
+  padding: 24px 0;
+  border-radius: 12px;
+  box-shadow: 0 2px 12px rgba(0,0,0,0.04);
+  background: #f8fafc;
+}
+.ia-section-stock, .ia-section-cjzc {
+    min-height: 320px;
+}
+.ia-input-row {
+  display: flex;
+  gap: 16px;
+  margin-bottom: 24px;
+  justify-content: center;
+}
+.ia-input {
+    width: 220px;
+}
+.ia-stock-info {
+  font-size: 1.1rem;
+  margin-bottom: 12px;
+  color: #2d3a4b;
+  text-align: center;
+}
+.ia-chart-title {
+  font-weight: 500;
+  margin: 18px 0 8px 0;
+  color: #409EFF;
+  text-align: left;
+}
+.ia-chart {
+    width: 100%;
+    min-height: 220px;
+    background: #fff;
+    border-radius: 8px;
+    box-shadow: 0 1px 6px rgba(0,0,0,0.04);
+    margin-bottom: 16px;
+}
+.ia-error {
+  color: #f56c6c;
+  background: #fff0f0;
+  border-radius: 8px;
+  padding: 12px;
+  margin: 16px auto;
+  text-align: center;
+  max-width: 400px;
+}
+.ia-cjzc-header {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 16px;
+}
+.ia-table {
+    margin-bottom: 24px;
+    background: #fff;
+    border-radius: 8px;
+    box-shadow: 0 1px 6px rgba(0,0,0,0.04);
+}
+.ia-cjzc-charts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 24px;
+    justify-content: flex-start;
+}
+.ia-cjzc-chart-item {
+    flex: 1 1 320px;
+    min-width: 320px;
+    max-width: 420px;
+}
+/* 图表容器高度 */
+#monthChart, #trendChart {
+  height: 320px;
+}
+[id^="cjzcChart_"] {
+  height: 220px;
+}
+/* 表格宽度和间距 */
+.ia-section .el-table {
+  width: 100%;
+  margin-bottom: 16px;
+  font-size: 1.1rem;
+  padding: 0 32px;
+}
+.header-menu .el-radio-button.is-active .el-radio-button__inner {
+    background: #409EFF;
+    color: #fff;
+    box-shadow: 0 2px 8px rgba(64,158,255,0.12);
+}
+.ia-content {
+    display: flex;
+    flex-direction: column;
+    gap: 32px;
+}
+.ia-card {
+    background: #fff;
+    border-radius: 16px;
+    box-shadow: 0 4px 24px rgba(0,0,0,0.08);
+    padding: 32px 32px 24px 32px;
+    margin-bottom: 0;
+}
+.ia-card-title {
+    font-size: 1.3rem;
+    font-weight: 600;
+    color: #fafafb;
+    margin-bottom: 18px;
+    letter-spacing: 1px;
+}
+.ia-stock-price {
+    font-size: 2rem;
+    font-weight: bold;
+    color: #409EFF;
+    margin-bottom: 12px;
+    display: flex;
+    align-items: baseline;
+    gap: 18px;
+}
+.ia-price-change.up {
+    color: #2ecc71;
+    font-size: 1.2rem;
+    font-weight: 600;
+}
+.ia-price-change.down {
+    color: #e74c3c;
+    font-size: 1.2rem;
+    font-weight: 600;
+}
+.ia-price-label {
+    font-size: 1rem;
+    color: #888;
+    margin-left: 12px;
+}
+.ia-cjzc-summary {
+    background: #f8fafc;
+    border-radius: 8px;
+    padding: 16px;
+    color: #223366;
+    margin-bottom: 18px;
+    font-size: 1.1rem;
+}
+.ia-cjzc-indicators {
+    margin-bottom: 18px;
+}
+.ia-indicator-card {
+    background: #f5f7fa;
+    border-radius: 10px;
+    box-shadow: 0 1px 6px rgba(0,0,0,0.04);
+    padding: 12px 8px;
+    text-align: center;
+    margin-bottom: 8px;
+}
+.ia-indicator-title {
+    font-size: 1rem;
+    color: #409EFF;
+    font-weight: 500;
+    margin-bottom: 4px;
+}
+.ia-indicator-value {
+    font-size: 1.3rem;
+    font-weight: bold;
+    color: #223366;
+}
+.app-header {
+    display: flex;
+    align-items: center;
+    background: #132347;
+    box-shadow: 0 2px 8px rgba(10,26,58,0.12);
+    padding: 0 32px;
+    margin-bottom: 24px;
+    justify-content: space-between;
+    height: 72px;
+}
+.header-left {
+    display: flex;
+    align-items: center;
+    height: 72px;
+}
+.header-title {
+    color: #e0e6f6;
+    font-size: 1.6rem;
+    font-weight: 600;
+    margin-left: 8px;
+}
+.header-menu {
+    display: flex;
+    align-items: center;
+    height: 72px;
+}
+.nav-menu {
+    background: #132347 !important;
+    border: none !important;
+    box-shadow: none !important;
+    width: auto;
+}
+.nav-menu .el-menu-item {
+    color: #e0e6f6 !important;
+    font-size: 1.1rem;
+    padding: 0 32px;
+    background: transparent !important;
+    border: none !important;
+    height: 72px;
+    line-height: 72px;
+}
+.nav-menu .el-menu-item.is-active {
+    background: #fff !important;
+    color: #409EFF !important;
+    border-bottom: 2px solid #409EFF !important;
+}
+.stock-card {
+    background: #18264a;
+    border-radius: 24px;
+    box-shadow: 0 8px 48px rgba(10,26,58,0.18);
+    padding: 48px 40px 40px 40px;
+    max-width: 900px;
+    margin: 48px auto 0 auto;
+}
+.stock-form-full {
+    width: 100%;
+    margin: 0 auto 32px auto;
+    display: flex;
+    align-items: center;
+    background: transparent;
+    box-shadow: none;
+}
+.stock-form-full .el-row {
+    width: 100%;
+}
+.stock-form-item {
+    width: 100%;
+    margin-bottom: 0;
+}
+.stock-input-full {
+    width: 100%;
+}
+.stock-btn-col {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+.stock-btn-full {
+    width: 100%;
+    min-width: 100px;
+}
+
+/* 财经早餐分析图表和摘要样式 */
+.cjzc-summary {
+  margin: 16px 0;
+  font-weight: bold;
+}
+.cjzc-chart {
+  height: 300px;
+  margin-bottom: 24px;
+}

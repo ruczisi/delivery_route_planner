@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="zh-cn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>我的工具台</title>
+    <!-- Element Plus CDN -->
+    <link rel="stylesheet" href="https://unpkg.com/element-plus/dist/index.css">
+    <script src="https://unpkg.com/vue@3.2.37/dist/vue.global.js"></script>
+    <script src="https://unpkg.com/element-plus"></script>
+    <link rel="stylesheet" href="../static/styles.css">
+</head>
+<body>
+<!-- 顶部导航栏，包含LOGO和菜单栏 -->
+<div class="navbar">
+  <div class="navbar-left">
+    <img src="/static/logo.png" alt="璇玑箱 Starcompass Kit" class="logo-img">
+    <span class="navbar-title">璇玑箱</span>
+  </div>
+  <el-menu mode="horizontal" background-color="#0a1a3a" text-color="#eee" active-text-color="#409EFF" class="navbar-menu">
+    <el-menu-item index="config" onclick="window.location.href='/invest-assistant/api-key-manage'">
+      <i class="el-icon-setting navbar-icon"></i>配置
+    </el-menu-item>
+  </el-menu>
+</div>
+<div id="app">
+    <div class="main-container">
+        <!-- 工具台卡片列表 -->
+        <div class="tool-dashboard">
+            <h2 style="margin-bottom:32px;">所有工具</h2>
+            <el-row gutter="24">
+                <el-col :span="8">
+                    <el-card shadow="hover">
+                        <a href="/route-planner" class="tool-card-link">
+                            <div class="tool-card-title">配送线路规划</div>
+                            <div class="tool-card-desc">自动分组、地理编码、地图导航、表格导出等一站式配送线路规划工具</div>
+                        </a>
+                    </el-card>
+                </el-col>
+                <el-col :span="8">
+                    <el-card shadow="hover">
+                        <a href="/bidding-crawler" class="tool-card-link">
+                            <div class="tool-card-title">交投招标查询</div>
+                            <div class="tool-card-desc">一键爬取交投物流/供应链招标信息，支持历史记录、筛选、分页展示</div>
+                        </a>
+                    </el-card>
+                </el-col>
+                <el-col :span="8">
+                    <el-card shadow="hover">
+                        <a href="/invest-assistant" class="tool-card-link">
+                            <div class="tool-card-title">投资助手</div>
+                            <div class="tool-card-desc">盘前速览、宏观事件、热门题材、持仓股体检一站式投资辅助工具</div>
+                        </a>
+                    </el-card>
+                </el-col>
+
+
+                <!-- 可继续添加其他工具卡片 -->
+            </el-row>
+        </div>
+    </div>
+</div>
+<script type="module">
+const { createApp } = Vue;
+const app = createApp({
+    setup() {
+        const goToPlanner = () => {
+            window.location.href = '/templates/route-planner.html';
+        };
+        return { goToPlanner };
+    }
+});
+app.use(ElementPlus.default);
+app.mount('#app');
+</script>
+<style>
+.tool-dashboard { max-width: 900px; margin: 60px auto; }
+.tool-card-title { color: #000; font-size: 22px; font-weight: bold; margin-bottom: 12px; text-align: center; }
+.tool-card-desc { color: #666; font-size: 15px; }
+.tool-card-link { text-decoration: none; color: inherit; display: block; }
+.app-title { font-size: 24px; font-weight: bold; color: #333; margin-left: 10px; }
+.navbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: #0a1a3a;
+  border-bottom: 1px solid #eee;
+  padding: 0 32px;
+  height: 60px;
+  box-sizing: border-box;
+}
+.navbar-left {
+  display: flex;
+  align-items: center;
+}
+.logo-img {
+  height: 40px;
+  margin-right: 12px;
+  vertical-align: middle;
+}
+.navbar-title {
+  font-size: 22px;
+  font-weight: bold;
+  color: #eee;
+}
+.navbar-menu {
+  border-bottom: none;
+}
+.navbar-icon {
+  margin-right: 6px;
+  font-size: 18px;
+  vertical-align: middle;
+}
+</style>
+</body>
+</html>

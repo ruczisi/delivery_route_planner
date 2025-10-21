@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="zh-cn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>财经早餐分析 - 投资助手</title>
+    <link rel="stylesheet" href="https://unpkg.com/element-plus/dist/index.css">
+    <link rel="stylesheet" href="../static/styles.css">
+    <script src="https://unpkg.com/vue@3.2.37/dist/vue.global.js"></script>
+    <script src="https://unpkg.com/element-plus"></script>
+    <script src="https://cdn.jsdelivr.net/npm/echarts@5.4.3/dist/echarts.min.js"></script>
+</head>
+<body>
+<div id="app">
+    <div class="app-header">
+        <div class="header-left">
+            <img src="/static/logo.png" alt="琮玑箱 Starcompass Kit" class="logo-img">
+            <span class="header-title">投资助手</span>
+        </div>
+        <div class="header-menu">
+            <el-menu mode="horizontal" :default-active="activeMenu" class="nav-menu" @select="onMenuSelect">
+                <el-menu-item index="stock">个股分析</el-menu-item>
+                <el-menu-item index="cjzc">财经早餐分析</el-menu-item>
+            </el-menu>
+        </div>
+    </div>
+    <div class="main-container">
+    {% raw %}
+        <div class="cjzc-card">
+            <div class="ia-card-title">今日财经早餐快报</div>
+            <div class="ia-cjzc-header">
+                <el-button type="primary" @click="refreshCjzc" :loading="cjzcLoading">刷新/采集</el-button>
+            </div>
+            <div v-if="cjzcError" class="ia-error">{{cjzcError}}</div>
+            <div v-if="cjzcResult">
+                <div class="ia-cjzc-summary">{{cjzcResult.summary}}</div>
+                <div class="ia-indicator-title">主要市场隔夜指标</div>
+                <div class="ia-cjzc-indicators">
+                    <el-row :gutter="16">
+                        <el-col v-for="ind in cjzcResult.indicators" :key="ind" :span="6">
+                            <div class="ia-indicator-card">
+                                <div class="ia-indicator-title">{{ind}}</div>
+                                <div class="ia-indicator-value">{{cjzcResult.table[0][indicatorProp(ind)]}}</div>
+                            </div>
+                        </el-col>
+                    </el-row>
+                </div>
+                <div class="ia-chart-title">主要市场指标近一周走势</div>
+                <div class="ia-cjzc-charts">
+                    <div v-for="ind in cjzcResult.indicators" :key="ind" class="ia-cjzc-chart-item">
+                        <div class="ia-chart-title">{{ind}}</div>
+                        <div :id="'cjzcChart_'+indicatorProp(ind)" class="ia-chart"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    {% endraw %}
+    </div>
+</div>
+<script>
+const { createApp } = Vue;
+const app = createApp({
+  data() {
+    return {
+      activeMenu: 'cjzc',
+      cjzcResult: null,
+      cjzcError: '',
+      cjzcLoading: false
+    }
+  },
+  methods: {
+    onMenuSelect(key) {
+      if (key === 'stock') {
+        window.location.href = '/invest-assistant/stock';
+      }
+    },
+    refreshCjzc() {
+      this.cjzcLoading = true
+      this.cjzcError = ''
+      fetch('/invest-assistant/cjzc-analysis', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: '{}'
+      }).then(r => r.json()).then(res => {
+        this.cjzcLoading = false
+        if (res.error) {
+          this.cjzcError = res.error
+        } else {
+          this.cjzcResult = res
+          this.$nextTick(this.renderCjzcCharts)
+        }
+      }).catch(e => {
+        this.cjzcLoading = false
+        this.cjzcError = '请求失败：'+e
+      })
+    },
+    renderCjzcCharts() {
+      if (!this.cjzcResult) return
+      let allDates = this.cjzcResult.dates || []
+      for (let ind of this.cjzcResult.indicators) {
+        let prop = this.indicatorProp(ind)
+        let chartDom = document.getElementById('cjzcChart_'+prop)
+        if (!chartDom) continue
+        let chart = echarts.init(chartDom)
+        let data = this.cjzcResult.charts[prop]
+        let minmax = this.cjzcResult.charts[prop + '_minmax']
+        let values
+        if (prop === 'us10y') {
+          values = allDates.map(date => {
+            let found = (data||[]).find(x=>x.date===date)
+            return found ? found.value_float : null
+          })
+          chart.setOption({
+            tooltip: {
+              trigger:'axis',
+              formatter: params => {
+                let idx = params[0].dataIndex
+                let found = (data||[]).find(x=>x.date===allDates[idx])
+                return found ? found.value : params[0].value + '%'
+              }
+            },
+            xAxis: {type:'category',data: allDates},
+            yAxis: {
+              type:'value',
+              min:minmax.min,
+              max:minmax.max,
+              axisLabel: {
+                formatter: v => v ? v.toFixed(3) + '%' : ''
+              }
+            },
+            series: [
+              {name:ind,type:'line',data:values,smooth:true, showSymbol:true, symbolSize:8,
+                label:{show:true,formatter:(p)=>p.value!==null?p.value.toFixed(3)+'%':''}}
+            ]
+          })
+        } else {
+          values = allDates.map(date => {
+            let found = (data||[]).find(x=>x.date===date)
+            let v = found ? found.value : null
+            if(typeof v==='string'){
+              v = v.replace('%','').replace(',','').trim()
+              v = v===''?null:Number(v)
+            }
+            return v
+          })
+          chart.setOption({
+            tooltip: {trigger:'axis'},
+            xAxis: {type:'category',data: allDates,axisLabel: {rotate:45,interval:0}},
+            yAxis: {type:'value',min:minmax.min,max:minmax.max},
+            series: [
+              {name:ind,type:'line',data:values,smooth:false, showSymbol:true, symbolSize:8}
+            ]
+          })
+        }
+      }
+    },
+    indicatorProp(ind) {
+      if (ind.includes('A50')) return 'a50'
+      if (ind.includes('道琼')) return 'dow'
+      if (ind.includes('纳斯达克')) return 'nasdaq'
+      if (ind.includes('标普')) return 'sp500'
+      if (ind.includes('恒生')) return 'hsi'
+      if (ind.includes('汇率')) return 'cny'
+      if (ind.includes('美债')) return 'us10y'
+      return ind
+    }
+  },
+  mounted() {
+    this.refreshCjzc()
+  }
+})
+app.use(ElementPlus)
+app.mount('#app')
+</script>
+<div id="cjzc-summary" class="cjzc-summary"></div>
+<div id="a50-chart" class="cjzc-chart"></div>
+<div id="dow-chart" class="cjzc-chart"></div>
+<div id="nasdaq-chart" class="cjzc-chart"></div>
+<div id="sp500-chart" class="cjzc-chart"></div>
+<div id="hsi-chart" class="cjzc-chart"></div>
+<div id="cny-chart" class="cjzc-chart"></div>
+<div id="us10y-chart" class="cjzc-chart"></div>
+</body>
+</html>

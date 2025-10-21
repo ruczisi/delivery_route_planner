@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="zh-cn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>个股分析 - 投资助手</title>
+    <link rel="stylesheet" href="https://unpkg.com/element-plus/dist/index.css">
+    <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
+    <script src="https://cdn.bootcdn.net/ajax/libs/marked/16.2.1/lib/marked.umd.min.js"></script>
+    <script src="https://unpkg.com/vue@3.2.37/dist/vue.global.js"></script>
+    <script src="https://unpkg.com/element-plus"></script>
+    <script src="https://cdn.jsdelivr.net/npm/echarts@5.4.3/dist/echarts.min.js"></script>
+</head>
+<body>
+<div id="app">
+    <div class="app-header">
+        <div class="header-left">
+            <img src="{{ url_for('static', filename='logo.png') }}" alt="琮玑箱 Starcompass Kit" class="logo-img">
+            <span class="header-title">投资助手</span>
+        </div>
+        <div class="header-menu">
+            <el-menu :default-active="activeMenu" mode="horizontal" class="nav-menu" @select="handleMenuSelect">
+                <el-menu-item index="stock">个股分析</el-menu-item>
+                <el-menu-item index="cjzc">财经早餐分析</el-menu-item>
+            </el-menu>
+        </div>
+    </div>
+    <div class="main-container">
+        <div class="stock-card">
+            <div class="stock-form stock-form-full">
+                <el-row gutter="0" justify="center" align="middle">
+                    <el-col :span="20">
+                        <el-form-item class="stock-form-item">
+                            <el-input v-model="stockCode" placeholder="请输入股票代码（如：600000）" class="stock-input stock-input-full" @keyup.enter="analyzeStock" clearable :disabled="loading" />
+                        </el-form-item>
+                    </el-col>
+                    <el-col :span="4" class="stock-btn-col">
+                        <el-button type="primary" class="stock-btn stock-btn-full" @click="analyzeStock" :loading="loading" :disabled="loading">查询</el-button>
+                    </el-col>
+                </el-row>
+            </div>
+            <el-overlay v-if="loading" class="ia-loading-overlay" style="z-index:2000">
+                <div class="ia-loading-spinner">
+                  <el-icon class="is-loading"><svg viewBox="0 0 1024 1024" width="48" height="48"><path d="M512 64a448 448 0 1 1-317.504 765.504l45.248-45.248A384 384 0 1 0 512 128V64z" fill="#409EFF"></path></svg></el-icon>
+                  <div style="color:#409EFF;margin-top:8px;">加载中...</div>
+                </div>
+            </el-overlay>
+            {% raw %}
+            <div v-if="stockResult">
+                <div class="stock-title-row">
+                    <span class="stock-name">{{ stockResult.name }}</span>
+                    <span class="stock-code">({{ stockResult.code }})</span>
+                </div>
+                <div class="chart-section">
+                    <el-card class="ai-advice-card" v-if="stockResult.ai_advice">
+                        <div class="ai-advice-title">AI智能分析与建议</div>
+                        <div class="ai-advice-content" v-html="aiAdviceHtml"></div>
+                    </el-card>
+                    <div class="ia-chart-title">最近一周千股千评详情</div>
+                    <el-table :data="stockResult.qgqp_detail || []" style="width:100%;margin-bottom:24px;">
+                        <el-table-column prop="date" label="交易日" width="120"/>
+                        <template #default="scope">
+                            <span v-if="scope.row['date'] !== undefined">{{ scope.row['date'] }}</span>
+                          </template>
+                        </el-table-column>
+                        <el-table-column prop="机构参与度(%)" label="机构参与度(%)" width="140">
+                          <template #default="scope">
+                            <span v-if="scope.row['机构参与度(%)'] !== undefined">{{ Number(scope.row['机构参与度(%)']).toFixed(2) }}</span>
+                          </template>
+                        </el-table-column>
+                        <el-table-column prop="历史评分" label="历史评分" width="120">
+                          <template #default="scope">
+                            <span v-if="scope.row['历史评分'] !== undefined">{{ Number(scope.row['历史评分']).toFixed(2) }}</span>
+                          </template>
+                        </el-table-column>
+                        <el-table-column prop="用户关注指数" label="用户关注指数" width="140">
+                          <template #default="scope">
+                            <span v-if="scope.row['用户关注指数'] !== undefined">{{ Number(scope.row['用户关注指数']).toFixed(2) }}</span>
+                          </template>
+                        </el-table-column>
+                    </el-table>
+                    <div class="ia-chart-title">趋势性分析（90日均线）</div>
+                    <div id="trendChart" class="chart-box"></div>
+                    <div class="ia-chart-title">周期性分析（月度统计）</div>
+                    <div id="monthChart" class="chart-box"></div>
+                    <div class="ia-chart-title">资金流向分析（主力净额/净流入占比）</div>
+                    <div id="fundFlowChart" class="chart-box"></div>
+                    <div class="ia-chart-title">分笔成交量分布（买盘/卖盘/中性盘）</div>
+                    <div id="tickVolumeChart" class="chart-box"></div>
+                    
+                </div>
+            </div>
+            <div v-if="stockError" class="ia-error">{{ stockError }}</div>
+            {% endraw %}
+        </div>
+    </div>
+</div>
+<script>
+const { createApp, ref, nextTick } = Vue;
+const app = createApp({
+  setup() {
+    const activeMenu = ref('stock');
+    const activeTab = ref('trend');
+    const stockCode = ref('');
+    const stockResult = ref(null);
+    const stockError = ref('');
+    const aiAdviceHtml = ref('');
+    const loading = ref(false);
+
+    const handleMenuSelect = (key) => {
+      if (key === 'cjzc') {
+        window.location.href = '/invest-assistant/cjzc';
+      }
+    };
+
+    const analyzeStock = () => {
+      if (loading.value) return;
+      stockError.value = '';
+      stockResult.value = null;
+      aiAdviceHtml.value = '';
+      loading.value = true;
+      fetch('/invest-assistant/stock-analysis', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ code: stockCode.value })
+      })
+      .then(async r => {
+        const contentType = r.headers.get('content-type');
+        if (!contentType || !contentType.includes('application/json')) {
+          throw new Error('服务异常，返回非JSON');
+        }
+        return r.json();
+      })
+      .then(res => {
+        loading.value = false;
+        if (res.error) {
+          stockError.value = res.error;
+        } else {
+          stockResult.value = res;
+          if (res.ai_advice) {
+            aiAdviceHtml.value = window.marked.parse(res.ai_advice);
+          }
+          nextTick().then(renderStockCharts);
+        }
+      })
+      .catch(e => {
+        loading.value = false;
+        stockError.value = '请求失败：' + e;
+      });
+    };
+
+    const renderStockCharts = () => {
+      // 趋势性分析（90日均线）
+      if (stockResult.value && stockResult.value.trend_line) {
+        const trendChartDom = document.getElementById('trendChart');
+        if (trendChartDom) {
+          const trendChart = echarts.init(trendChartDom);
+          const dates = stockResult.value.trend_line.map(item => item.date);
+          const ma90 = stockResult.value.trend_line.map(item => item.ma90);
+          trendChart.setOption({
+            tooltip: { trigger: 'axis' },
+            xAxis: { type: 'category', data: dates },
+            yAxis: { type: 'value' },
+            series: [
+              {
+                name: '90日均线',
+                type: 'line',
+                data: ma90,
+                smooth: true
+              }
+            ]
+          });
+        }
+      }
+      // 周期性分析（月度统计）
+      if (stockResult.value && stockResult.value.month_stats) {
+        const monthChartDom = document.getElementById('monthChart');
+        if (monthChartDom) {
+          const monthChart = echarts.init(monthChartDom);
+          const months = stockResult.value.month_stats.map(item => item.month);
+          const avgGain = stockResult.value.month_stats.map(item => item['平均月涨幅'] * 100);
+          const upRatio = stockResult.value.month_stats.map(item => item['上涨比例'] * 100);
+          monthChart.setOption({
+            tooltip: { trigger: 'axis' },
+            legend: { data: ['平均月涨幅(%)', '上涨概率(%)'] },
+            xAxis: { type: 'category', data: months },
+            yAxis: [{ type: 'value',
+            name: '平均月涨幅(%)',
+            position: 'left',
+            axisLabel: { formatter: '{value} %'},
+            axisline: { lineStyle: { color: '#5470C6' } }
+            },
+            { type: 'value',
+            name: '上涨概率(%)',
+            position: 'right',
+            axisLabel: { formatter: '{value} %'},
+            axisline: { lineStyle: { color: '#91CC75' } }       
+            }],
+            series: [
+              {
+                name: '平均月涨幅(%)',
+                type: 'line',
+                data: avgGain,
+                label:{
+                    show:true,
+                    position:'top',
+                    formatter: function (params) {
+                        return params.value ? params.value.toFixed(2) + ' %' : '0 %';
+                    }
+                },
+                smooth: true,
+                yAxisIndex: 0
+              },
+              {
+                name: '上涨概率(%)',
+                type: 'line',
+                data: upRatio,
+                label:{
+                    show:true,
+                    position:'top',
+                    formatter: function (params) {
+                        return params.value ? params.value.toFixed(2) + ' %' : '0 %';
+                    }
+                },
+                smooth: true,
+                yAxisIndex: 1
+              }
+            ]
+          });
+        }
+      }
+      // 资金流向分析（主力净额/净流入占比）
+      if (stockResult.value && stockResult.value.fund_flow_trend && stockResult.value.fund_flow_ratio) {
+        const fundFlowChartDom = document.getElementById('fundFlowChart');
+        if (fundFlowChartDom) {
+          const fundFlowChart = echarts.init(fundFlowChartDom);
+          const dates = stockResult.value.fund_flow_trend.map(item => item.date);
+          const mainForce = stockResult.value.fund_flow_trend.map(item => item['主力净额']);
+          const superLarge = stockResult.value.fund_flow_trend.map(item => item['超大单净额']);
+          const large = stockResult.value.fund_flow_trend.map(item => item['大单净额']);
+          const mid = stockResult.value.fund_flow_trend.map(item => item['中单净额']);
+          const small = stockResult.value.fund_flow_trend.map(item => item['小单净额']);
+          const ratio = stockResult.value.fund_flow_ratio.map(item => item['主力净流入占比']);
+          fundFlowChart.setOption({
+            tooltip: { trigger: 'axis' },
+            legend: { data: ['主力净额', '超大单净额', '大单净额', '中单净额', '小单净额', '主力净流入占比'] },
+            xAxis: { type: 'category', data: dates },
+            yAxis: [
+              { type: 'value', name: '资金净额(元)' },
+              { type: 'value', name: '主力净流入占比(%)', min: -100, max: 100 }
+            ],
+            series: [
+              { name: '主力净额', type: 'line', data: mainForce, stack: '资金', areaStyle: {}, yAxisIndex: 0 },
+              { name: '超大单净额', type: 'line', data: superLarge, stack: '资金', areaStyle: {}, yAxisIndex: 0 },
+              { name: '大单净额', type: 'line', data: large, stack: '资金', areaStyle: {}, yAxisIndex: 0 },
+              { name: '中单净额', type: 'line', data: mid, stack: '资金', areaStyle: {}, yAxisIndex: 0 },
+              { name: '小单净额', type: 'line', data: small, stack: '资金', areaStyle: {}, yAxisIndex: 0 },
+              { name: '主力净流入占比', type: 'line', data: ratio, yAxisIndex: 1 }
+            ]
+          });
+        }
+      }
+      // 分笔成交量分布（买盘/卖盘/中性盘）竖向堆叠柱状图，横坐标为价格，纵坐标为成交量
+      if (stockResult.value && stockResult.value.tick_volume_by_price) {
+        const tickVolumeChartDom = document.getElementById('tickVolumeChart');
+        if (tickVolumeChartDom) {
+          const tickVolumeChart = echarts.init(tickVolumeChartDom);
+          const prices = stockResult.value.tick_volume_by_price.map(item => item.price);
+          const buy = stockResult.value.tick_volume_by_price.map(item => item['买盘']);
+          const sell = stockResult.value.tick_volume_by_price.map(item => item['卖盘']);
+          const neutral = stockResult.value.tick_volume_by_price.map(item => item['中性盘']);
+          tickVolumeChart.setOption({
+            tooltip: { trigger: 'axis' },
+            legend: { data: ['买盘', '卖盘', '中性盘'] },
+            xAxis: { type: 'category', data: prices, name: '成交价格' },
+            yAxis: { type: 'value', name: '成交量' },
+            series: [
+              { name: '买盘', type: 'bar', stack: '成交量', data: buy, label: { show: true } },
+              { name: '卖盘', type: 'bar', stack: '成交量', data: sell, label: { show: true } },
+              { name: '中性盘', type: 'bar', stack: '成交量', data: neutral, label: { show: true } }
+            ]
+          });
+        }
+      }
+    };
+
+    return {
+      activeMenu,
+      activeTab,
+      stockCode,
+      stockResult,
+      stockError,
+      aiAdviceHtml,
+      loading,
+      handleMenuSelect,
+      analyzeStock
+    };
+  }
+});
+app.use(ElementPlus);
+app.mount('#app');
+</script>
+<style>
+.ia-loading-overlay {
+  position: fixed;
+  top: 0; left: 0; right: 0; bottom: 0;
+  background: rgba(0,0,0,0.15);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.ia-loading-spinner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: #fff;
+  border-radius: 12px;
+  padding: 32px 48px;
+  box-shadow: 0 4px 24px rgba(0,0,0,0.08);
+}
+</style>
+</body>
+</html>

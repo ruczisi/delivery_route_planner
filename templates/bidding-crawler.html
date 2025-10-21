@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="zh-cn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>交投招标查询</title>
+    <link rel="stylesheet" href="https://unpkg.com/element-plus/dist/index.css">
+    <script src="https://unpkg.com/vue@3.2.37/dist/vue.global.js"></script>
+    <script src="https://unpkg.com/element-plus"></script>
+    <link rel="stylesheet" href="../static/styles.css">
+</head>
+<body>
+<!-- LOGO区块，放在页面最顶部 -->
+<div class="app-header">
+    <img src="/static/logo.png" alt="琮玑箱 Starcompass Kit" class="logo-img">
+</div>
+<div id="app">
+    <div class="main-container">
+        <div class="section section-title">
+            <h2>交投招标查询</h2>
+        </div>
+        <div class="section">
+            <el-button type="primary" @click="startCrawl" :loading="isCrawling">开始查询</el-button>
+            <el-button type="info" class="ml-8" @click="loadHistory">历史记录</el-button>
+            <el-alert v-if="progressMsg" :title="progressMsg" type="info" show-icon class="mt-16"></el-alert>
+        </div>
+        <div class="section">
+            <el-input v-model="searchTitle" placeholder="按标题筛选" clearable class="mb-8" style="width:260px"></el-input>
+            <el-date-picker
+                v-model="searchDateRange"
+                type="daterange"
+                range-separator="至"
+                start-placeholder="开始日期"
+                end-placeholder="结束日期"
+                class="ml-8"
+                style="width:320px"
+            ></el-date-picker>
+        </div>
+        <div class="section">
+            <el-table :data="filteredData.slice((page-1)*pageSize, page*pageSize)" class="table-full" height="600" size="small">
+                <el-table-column type="index" label="序号" width="70" :index="(i) => (page-1)*pageSize + i + 1"></el-table-column>
+                <el-table-column prop="标题" label="标题" width="320"></el-table-column>
+                <el-table-column prop="发布时间" label="发布时间" width="140"></el-table-column>
+                <el-table-column prop="正文内容" label="正文内容"></el-table-column>
+                <el-table-column prop="附件链接" label="附件链接" width="180">
+                    <template #default="scope">
+                        <el-link v-if="scope.row['附件链接']" :href="scope.row['附件链接']" target="_blank">下载</el-link>
+                    </template>
+                </el-table-column>
+                <el-table-column prop="原始链接" label="原始链接" width="120">
+                    <template #default="scope">
+                        <el-link :href="scope.row['原始链接']" target="_blank">详情</el-link>
+                    </template>
+                </el-table-column>
+            </el-table>
+            <div class="pagination-info">
+            <el-pagination 
+            background 
+            layout="total,prev,pager,next" 
+            v-model:current-page="page"
+            @update:current-change="pageChange"
+            :page-size="pageSize"
+            :total="filteredData.length"/>
+            </div>
+        </div>
+    </div>
+</div>
+<script type="module">
+const { createApp, ref, computed } = Vue;
+const app = createApp({
+    setup() {
+        const isCrawling = ref(false);
+        const progressMsg = ref('');
+        const tableData = ref([]);
+        const lastCrawlResults = ref([]); // 新增：保存本次查询结果
+        const showHistory = ref(false); // 是否展示历史记录
+        const searchTitle = ref('');
+        const searchDateRange = ref([]); // [start, end]
+        const page = ref(1);
+        const pageSize = ref(20);
+        const filteredData = computed(() => {
+            let data = showHistory.value ? tableData.value : lastCrawlResults.value;
+            if (searchTitle.value) {
+                data = data.filter(row => row['标题'] && row['标题'].includes(searchTitle.value));
+            }
+            // 时间周期筛选（daterange）
+            if (searchDateRange.value && searchDateRange.value.length === 2 && (searchDateRange.value[0] || searchDateRange.value[1])) {
+                const start = searchDateRange.value[0] ? searchDateRange.value[0].slice(0,10) : null;
+                const end = searchDateRange.value[1] ? searchDateRange.value[1].slice(0,10) : null;
+                data = data.filter(row => {
+                    const pub = row['发布时间'];
+                    if (!pub) return false;
+                    const pubDate = pub.slice(0,10);
+                    let after = true, before = true;
+                    if (start) after = pubDate >= start;
+                    if (end) before = pubDate <= end;
+                    return after && before;
+                });
+            }
+            return data;
+        });
+        const pageChange = (val) => { page.value = val; };
+        const startCrawl = async () => {
+            isCrawling.value = true;
+            progressMsg.value = '正在查询，请稍候...';
+            lastCrawlResults.value = [];
+            showHistory.value = false;
+            let crawlId = null;
+            // 启动爬虫任务
+            const res = await fetch('/api/bidding-crawl', { method: 'POST' });
+            const data = await res.json();
+            crawlId = data.crawl_id;
+            // 轮询进度
+            let finished = false;
+            while (!finished) {
+                await new Promise(r => setTimeout(r, 1200));
+                const res2 = await fetch(`/api/bidding-crawl-progress?crawl_id=${crawlId}`);
+                const data2 = await res2.json();
+                progressMsg.value = data2.progress;
+                if (data2.finished) {
+                    // 只展示本次查询结果（已采集详情且匹配关键词）
+                    lastCrawlResults.value = (data2.results || []).filter(row => row['标题'] && row['正文内容']);
+                    finished = true;
+                    progressMsg.value = '查询完成';
+                }
+            }
+            isCrawling.value = false;
+        };
+        const loadHistory = async () => {
+            progressMsg.value = '正在加载历史记录...';
+            showHistory.value = true;
+            const res = await fetch('/api/bidding-crawl-history');
+            const data = await res.json();
+            // 只展示历史记录中已采集详情且匹配关键词的记录
+            tableData.value = (data.results || []).filter(row => row['标题'] && row['正文内容']);
+            progressMsg.value = '历史记录加载完成';
+        };
+        return {
+            isCrawling, progressMsg, tableData, lastCrawlResults, showHistory, searchTitle, searchDateRange, page, pageSize, filteredData, pageChange, startCrawl, loadHistory
+        };
+    }
+});
+app.component('el-link', ElementPlus.ElLink);
+app.component('el-table', ElementPlus.ElTable);
+app.component('el-pagination', ElementPlus.ElPagination);
+app.component('el-alert', ElementPlus.ElAlert); 
+app.use(ElementPlus.default);
+app.mount('#app');
+</script>
+</body>
+</html>

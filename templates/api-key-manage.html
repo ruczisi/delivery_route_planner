@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="zh-cn">
+<head>
+    <meta charset="UTF-8">
+    <title>配置维护 - 投资助手</title>
+    <link rel="stylesheet" href="https://unpkg.com/element-plus/dist/index.css">
+    <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
+    <script src="https://unpkg.com/vue@3.2.37/dist/vue.global.js"></script>
+    <script src="https://unpkg.com/element-plus"></script>
+</head>
+<body>
+<div id="configApp">
+    <div class="app-header">
+        <span class="header-title">配置维护</span>
+    </div>
+    <div class="main-container" style="max-width:500px;margin:40px auto;">
+        <el-card>
+            <el-form :model="form" label-width="140px">
+                <el-form-item label="高德地图API Key">
+                    <el-input v-model="form.AMAP_KEY" type="password" show-password placeholder="请输入高德地图Key" clearable :disabled="loading" />
+                </el-form-item>
+                <el-form-item label="魔搭社区API Key">
+                    <el-input v-model="form.QWEN_VL_API_KEY" type="password" show-password placeholder="请输入大模型API Key" clearable :disabled="loading" />
+                </el-form-item>
+                <!-- 可扩展更多配置项 -->
+                <el-form-item>
+                    <el-button type="primary" @click="saveConfig" :loading="loading">保存</el-button>
+                </el-form-item>
+            </el-form>
+            <el-alert v-if="msg" :title="msg" type="success" show-icon style="margin-top:16px;" />
+            <el-alert v-if="err" :title="err" type="error" show-icon style="margin-top:16px;" />
+        </el-card>
+    </div>
+</div>
+<script>
+const { createApp, ref } = Vue;
+const configApp = createApp({
+    setup() {
+        const form = ref({ AMAP_KEY: '', QWEN_VL_API_KEY: '' });
+        const loading = ref(false);
+        const msg = ref('');
+        const err = ref('');
+        // 获取当前配置
+        const fetchConfig = () => {
+            loading.value = true;
+            fetch('/invest-assistant/get-api-keys')
+                .then(r => r.json())
+                .then(res => {
+                    loading.value = false;
+                    if (res.error) {
+                        err.value = res.error;
+                    } else {
+                        form.value.AMAP_KEY = res.AMAP_KEY || '';
+                        form.value.QWEN_VL_API_KEY = res.QWEN_VL_API_KEY || '';
+                    }
+                })
+                .catch(e => {
+                    loading.value = false;
+                    err.value = '获取失败：' + e;
+                });
+        };
+        // 保存配置
+        const saveConfig = () => {
+            msg.value = '';
+            err.value = '';
+            loading.value = true;
+            fetch('/invest-assistant/set-api-keys', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(form.value)
+            })
+            .then(r => r.json())
+            .then(res => {
+                loading.value = false;
+                if (res.error) {
+                    err.value = res.error;
+                } else {
+                    msg.value = '保存成功！';
+                }
+            })
+            .catch(e => {
+                loading.value = false;
+                err.value = '保存失败：' + e;
+            });
+        };
+        fetchConfig();
+        return { form, loading, msg, err, saveConfig };
+    }
+});
+configApp.use(ElementPlus);
+configApp.mount('#configApp');
+</script>
+</body>
+</html>

@@ -1,0 +1,578 @@
+<!DOCTYPE html>
+<html lang="zh-cn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>配送线路规划</title>
+    <!-- Element Plus CDN -->
+    <link rel="stylesheet" href="https://unpkg.com/element-plus/dist/index.css">
+    <script src="https://unpkg.com/vue@3.2.37/dist/vue.global.js"></script>
+    <script src="https://unpkg.com/element-plus"></script>
+    <link rel="stylesheet" href="../static/styles.css">
+</head>
+<body>
+<!-- LOGO区块，放在页面最顶部 -->
+<div class="app-header">
+    <img src="/static/logo.png" alt="琮玑箱 Starcompass Kit" class="logo-img">
+</div>
+<div id="app">
+    <div class="main-container">
+        <!-- 顶部标题栏 -->
+        <div class="section section-title">
+            <h2>配送线路规划</h2>
+        </div>
+        <!-- 操作流程区：步骤式美观布局 -->
+        <el-steps :active="stepDisplay" finish-status="success" align-center class="mt-24 mb-24">
+            <el-step title="上传文件" />
+            <el-step title="修复地理编码" />
+            <el-step title="参数设置" />
+            <el-step title="线路规划" />
+            <el-step title="地图与表格展示" />
+            <el-step title="导出" />
+        </el-steps>
+        <div class="steps-content">
+            <!-- 步骤1：上传文件 -->
+            <div v-show="step===0" class="step-block upload-step">
+                <div class="upload-panel">
+                    <div class="upload-left">
+                        <el-upload drag :show-file-list="false" :http-request="handleUpload" class="upload-btn">
+                            <i class="el-icon-upload"></i>
+                            <div class="el-upload__text">上传配送点清单 (xlsx/csv)</div>
+                        </el-upload>
+                        <el-button type="info" class="ml-8" @click="downloadTemplate">下载模板</el-button>
+                    </div>
+                    <div class="upload-right">
+                        <el-table :data="tableData.slice(0,10)" style="width:100%" height="260" size="small">
+                            <el-table-column prop="name" label="配送点名称"></el-table-column>
+                            <el-table-column prop="address" label="地址"></el-table-column>
+                            <el-table-column prop="count" label="人数" width="80"></el-table-column>
+                            <el-table-column prop="lng" label="经度" width="100"></el-table-column>
+                            <el-table-column prop="lat" label="纬度" width="100"></el-table-column>
+                        </el-table>
+                    </div>
+                </div>
+                <el-alert v-if="progressMsg" :title="progressMsg" type="info" show-icon class="mt-16"></el-alert>
+                <el-button type="primary" class="mt-24" @click="nextStep" :disabled="tableData.length===0">下一步：修复地理编码</el-button>
+            </div>
+            <!-- 步骤1.5：地理编码修复 -->
+            <div v-show="step===1" class="step-block">
+                <h4>批量修复地理编码</h4>
+                <el-table :data="tableData" class="table-full" height="320" :row-class-name="rowClassName">
+                    <el-table-column prop="name" label="配送点名称"></el-table-column>
+                    <el-table-column prop="address" label="地址"></el-table-column>
+                    <el-table-column prop="count" label="人数" width="80"></el-table-column>
+                    <el-table-column prop="lng" label="经度" width="100"></el-table-column>
+                    <el-table-column prop="lat" label="纬度" width="100"></el-table-column>
+                    <el-table-column label="状态" width="120">
+                        <template #default="scope">
+                            <span v-if="!scope.row.lng || !scope.row.lat" style="color:#F56C6C">待修复</span>
+                            <span v-else style="color:#67C23A">已完成</span>
+                        </template>
+                    </el-table-column>
+                    <el-table-column label="操作" width="120">
+                        <template #default="scope">
+                            <el-button v-if="!scope.row.lng || !scope.row.lat" type="danger" size="small" @click="openRepairDialog(scope.row)">手动修复</el-button>
+                        </template>
+                    </el-table-column>
+                </el-table>
+                <el-progress :percentage="geocodeProgress" status="active" class="mt-16" v-if="geocodeProgress<100"></el-progress>
+                <el-alert v-if="progressMsg" :title="progressMsg" type="info" show-icon class="mt-16"></el-alert>
+                <el-button type="success" class="mt-24" @click="nextStep" :disabled="tableData.some(row=>!row.lng||!row.lat)">下一步：参数设置</el-button>
+            </div>
+            <!-- 步骤2：参数设置 -->
+            <div v-show="step===2" class="step-block">
+                <el-form label-width="120px" class="param-form">
+                    <el-form-item label="配送基地/仓库地址">
+                        <el-input v-model="params.baseAddress" placeholder="请输入配送基地/仓库地址" @blur="autoGeocodeBase"></el-input>
+                    </el-form-item>
+                    <el-form-item label="线路总数">
+                        <el-input v-model="params.routeCount" placeholder="可选"></el-input>
+                    </el-form-item>
+                    <el-form-item label="每条线路最大点数">
+                        <el-input v-model="params.maxPoints" placeholder="可选"></el-input>
+                    </el-form-item>
+                    <el-form-item label="每条线路最小点数">
+                        <el-input v-model="params.minPoints" placeholder="可选"></el-input>
+                    </el-form-item>
+                    <el-form-item label="均衡人数">
+                        <el-checkbox v-model="balancePeople" disabled>如有人数字段则默认均衡</el-checkbox>
+                    </el-form-item>
+                    <el-form-item label="排序方式">
+                        <el-select v-model="params.sortType" placeholder="请选择">
+                            <el-option label="最短路径优先" value="shortest"></el-option>
+                            <el-option label="顺序不限制" value="none"></el-option>
+                        </el-select>
+                    </el-form-item>
+                </el-form>
+                <el-button type="primary" @click="saveParams">保存参数</el-button>
+                <el-button type="primary" class="ml-8" @click="recommendRouteCount">自动推荐线路数</el-button>
+                <el-button type="success" class="ml-24" @click="nextStep">下一步：线路规划</el-button>
+            </div>
+            <!-- 步骤3：自动分组规划 -->
+            <div v-show="step===3" class="step-block">
+                <el-button type="success" @click="startPlan">开始自动分组规划</el-button>
+                <el-alert v-if="progressMsg" :title="progressMsg" type="info" show-icon class="mt-16"></el-alert>
+                <el-button type="primary" class="mt-24" @click="nextStep">下一步：地图与表格展示</el-button>
+            </div>
+            <!-- 步骤4：地图与表格展示 -->
+            <div v-show="step===4" class="step-block">
+                <div class="section map-section">
+                    <div id="map"></div>
+                </div>
+                <div class="section">
+                    <el-button-group>
+                        <el-button :type="currentRouteIdx===0?'primary':'default'" @click="filterRoute(0)">全部</el-button>
+                        <el-button v-for="(r,idx) in allRoutes" :key="idx" :type="currentRouteIdx===idx+1?'primary':'default'" @click="filterRoute(idx+1)" v-text="`线路${idx+1}`"></el-button>
+                    </el-button-group>
+                    <span class="ml-24" v-text="`当前线路：${currentRouteIdx===0?'全部':'线路'+currentRouteIdx} 配送点数:${Array.isArray(tableData)?tableData.length:0} 人数:${Array.isArray(tableData)?tableData.reduce((a,b)=>a+Number(b.count||0),0):0}`"></span>
+                </div>
+                <div class="section">
+                    <el-table :data="tableData" class="table-full" :row-class-name="rowClassName">
+                        <el-table-column prop="route" label="线路号" width="80"></el-table-column>
+                        <el-table-column prop="order" label="顺序" width="80"></el-table-column>
+                        <el-table-column prop="name" label="配送点名称"></el-table-column>
+                        <el-table-column prop="count" label="人数" width="100"></el-table-column>
+                        <el-table-column label="操作" width="120">
+                            <template #default="scope">
+                                <el-button v-if="!scope.row.lng || !scope.row.lat" type="danger" size="small" @click="openRepairDialog(scope.row)">修复</el-button>
+                            </template>
+                        </el-table-column>
+                    </el-table>
+                    <div class="summary-row" v-text="`汇总：${currentRouteIdx===0?'全部':'线路'+currentRouteIdx} 配送点数:${Array.isArray(tableData)?tableData.length:0} 人数:${Array.isArray(tableData)?tableData.reduce((a,b)=>a+Number(b.count||0),0):0}`"></div>
+                </div>
+                <div class="section">
+                    <el-button type="info" @click="doExport('csv')">导出csv</el-button>
+                    <el-button type="info" class="ml-8" @click="doExport('xlsx')">导出xlsx</el-button>
+                    <el-button type="warning" class="ml-8" @click="batchRepairGeocode">批量修复地理编码</el-button>
+                </div>
+                <el-alert v-if="progressMsg" :title="progressMsg" type="info" show-icon class="mt-16"></el-alert>
+            </div>
+            <!-- 步骤5：导出/修复 -->
+            <div v-show="step===5" class="step-block">
+                <el-button type="info" @click="doExport('csv')">导出csv</el-button>
+                <el-button type="info" class="ml-8" @click="doExport('xlsx')">导出xlsx</el-button>
+                <el-alert v-if="progressMsg" :title="progressMsg" type="info" show-icon class="mt-16"></el-alert>
+            </div>
+        </div>
+        <!-- 地理编码失败点弹窗 -->
+        <el-dialog v-model="showRepairDialog" title="手动修复地理编码">
+            <el-form label-width="120px">
+                <el-form-item label="地址">
+                    <el-input v-model="repairAddress" placeholder="请输入地址进行地理编码"></el-input>
+                </el-form-item>
+            </el-form>
+            <template #footer>
+                <el-button @click="showRepairDialog=false">取消</el-button>
+                <el-button type="primary" @click="doRepairGeocode" :loading="repairLoading">修复</el-button>
+            </template>
+        </el-dialog>
+    </div>
+</div>
+<script type="module">
+const { createApp, ref, onMounted, computed, watch } = Vue;
+
+const app = createApp({
+    setup() {
+        // 状态变量
+        const showParam = ref(false);
+        const balancePeople = ref(true);
+        const progressMsg = ref('');
+        const tableData = ref([]); // 当前表格数据
+        const allRoutes = ref([]); // 所有线路分组
+        const currentRouteIdx = ref(0); // 当前选中线路
+        const params = ref({
+            baseAddress: '',
+            routeCount: '',
+            maxPoints: '',
+            minPoints: '',
+            sortType: ''
+        }); // 参数设置
+        const step = ref(0);
+        const stepDisplay = computed(() => step.value);
+        const geocodeProgress = ref(0);
+        const autoGeocodeBase = ref('');
+        // 监听 step，进入修复地理编码步骤时自动批量修复
+        watch(step, async (newStep) => {
+            if (newStep === 1) {
+                await goToGeocodeStep();
+            }
+            if(newStep === 4) {
+                renderAllMarkers(allRoutes.value);
+            }
+        });
+        const nextStep = () => {
+            if (step.value === 0 && tableData.value.length > 0) {
+                step.value = 1;
+                return;
+            }
+            if (step.value === 1 && !tableData.value.some(row => !row.lng || !row.lat)) {
+                step.value = 2;
+                return;
+            }
+            if (step.value === 2) {
+                step.value = 3;
+                return;
+            }
+            if (step.value === 3) {
+                step.value = 4;
+                return;
+            }
+            if (step.value === 4) {
+                step.value = 5;
+                return;
+            }
+        };
+        const goToGeocodeStep = async () => {
+            geocodeProgress.value = 0;
+            let failedPoints = tableData.value.filter(row => !row.lng || !row.lat);
+            if (failedPoints.length === 0) {
+                geocodeProgress.value = 100;
+                progressMsg.value = '所有点均已完成地理编码';
+                return;
+            }
+            let successCount = 0;
+            for (let i = 0; i < failedPoints.length; i++) {
+                progressMsg.value = `正在修复第${i+1}/${failedPoints.length}个...`;
+                const res = await fetch('/api/geocode', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ address: failedPoints[i].address || failedPoints[i].name })
+                });
+                const data = await res.json();
+                if (data.success && data.lng && data.lat) {
+                    failedPoints[i].lng = data.lng;
+                    failedPoints[i].lat = data.lat;
+                    successCount++;
+                }
+                geocodeProgress.value = Math.round(((i+1)/failedPoints.length)*100);
+            }
+            progressMsg.value = `批量修复完成，成功${successCount}个，失败${failedPoints.length-successCount}个`;
+            geocodeProgress.value = 100;
+        };
+        // 文件上传响应
+        const handleUpload = (option) => {
+            const formData = new FormData();
+            formData.append('file', option.file);
+            progressMsg.value = '正在上传并解析文件...';
+            fetch('/api/upload', {
+                method: 'POST',
+                body: formData
+            })
+            .then(async res => {
+                let data;
+                try {
+                    data = await res.json();
+                } catch (e) {
+                    progressMsg.value = '后端返回内容不是JSON';
+                    console.log('文件上传响应解析失败', e, res);
+                    return;
+                }
+                if(data.success) {
+                    progressMsg.value = '文件上传成功，已解析';
+                    tableData.value = (data.all_data || data.preview).map((row, i) => ({
+                        ...row,
+                        route: 1,
+                        order: i+1,
+                        name: row['学校名称'] || row['name'] || '',
+                        count: row['人数'] || row['count'] || 0,
+                        address: row['地址'] || ''
+                    }));
+                    console.log('文件上传后 tableData', tableData.value);
+                }
+            })
+        }
+        // 参数设置保存
+        const saveParams = () => {
+            fetch('/api/params', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(params.value)
+            }).then(res => res.json()).then(data => {
+                if(data.success) progressMsg.value = '参数已保存';
+            });
+            showParam.value = false;
+        };
+        // 开始规划路线
+        const startPlan = () => {
+            progressMsg.value = '正在规划路线...';
+            planRoute().then(routes => {
+                allRoutes.value = routes;
+                filterRoute(0);
+                progressMsg.value = '路线规划完成';
+            }).catch(err => {
+                progressMsg.value = '路线规划失败：' + err.message;
+            });
+        };
+        // 规划路线逻辑
+        const planRoute = async () => {
+            const response = await fetch('/api/plan', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ points: tableData.value, params: params.value })
+            });
+            const result = await response.json();
+            return result.routes;
+        };
+        // 导出数据
+        const doExport = (fmt) => {
+            exportData(tableData.value, fmt).then(res => {
+                if(res.success && res.url) {
+                    window.open(res.url, '_blank');
+                }
+            });
+        };
+        const exportData = async (data, format) => {
+            const response = await fetch(`/api/export?format=${format}`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(data)
+            });
+            const result = await response.json();
+            return result;
+        };
+        // 下载模板
+        const downloadTemplate = () => {
+            window.open('/static/template.csv', '_blank');
+        };
+        // 地图初始化相关变量
+        let map = null;
+        let driving = null;
+        let directionsService = null;
+        const initMap = () => {
+            map = new window.AMap.Map('map', {
+                zoom: 12,
+                center: [108.2972, 22.8065],
+            });
+            driving = new window.AMap.Driving({
+                map: map,
+                policy: window.AMap.DrivingPolicy.LEAST_TIME
+            });
+        };
+        // 渲染所有配送点 marker，不渲染线路
+        const renderAllMarkers = (routes) => {
+            if (!map) return;
+            map.clearMap();
+            let baseLng = null, baseLat = null;
+            if (params.value.baseAddress) {
+                const baseRow = tableData.value.find(row => row.address === params.value.baseAddress || row.name === params.value.baseAddress);
+                if (baseRow && baseRow.lng && baseRow.lat) {
+                    baseLng = baseRow.lng;
+                    baseLat = baseRow.lat;
+                }
+            }
+            // 渲染基地 marker
+            if (baseLng && baseLat) {
+                new window.AMap.Marker({
+                    position: [baseLng, baseLat],
+                    label: { content: `基地`, offset: new window.AMap.Pixel(0, -30) },
+                    icon: 'https://webapi.amap.com/theme/v1.3/markers/n/mark_b.png' 
+                }).setMap(map);
+            }
+            // 渲染所有配送点 marker
+            routes.flat().forEach((pt,i)=>{
+                if(pt.lng && pt.lat) {
+                    new window.AMap.Marker({
+                        position: [pt.lng, pt.lat],
+                        label: { content: `${pt.name}<br/>第${i+1}站`, offset: new window.AMap.Pixel(0, -30) },
+                        icon: 'https://webapi.amap.com/theme/v1.3/markers/n/mark_b.png'
+                    }).setMap(map);
+                } else {
+                    new window.AMap.Marker({
+                        position: [108.2972, 22.8065],
+                        label: { content: `${pt.name}<br/>无坐标`, offset: new window.AMap.Pixel(0, -30) },
+                        icon: 'https://webapi.amap.com/theme/v1.3/markers/n/mark_r.png'
+                    }).setMap(map);
+                }
+            });
+        };
+
+        // 渲染单条线路（筛选时才调用）
+        const renderRoute = async (route) => {
+            if (!map) return;
+            map.clearMap();
+            let baseLng = null, baseLat = null;
+            if (params.value.baseAddress) {
+                const baseRow = tableData.value.find(row => row.address === params.value.baseAddress || row.name === params.value.baseAddress);
+                if (baseRow && baseRow.lng && baseRow.lat) {
+                    baseLng = baseRow.lng;
+                    baseLat = baseRow.lat;
+                }
+            }
+            const validPoints = route.filter(pt => typeof pt.lng === 'number' && typeof pt.lat === 'number' && !isNaN(pt.lng) && !isNaN(pt.lat) && pt.name !== '基地');
+            if(validPoints.length<1 || !baseLng || !baseLat) return;
+            const startPoint = new window.AMap.LngLat(baseLng, baseLat);
+            const endPoint = validPoints.length > 0 ? new window.AMap.LngLat(validPoints[validPoints.length-1].lng, validPoints[validPoints.length-1].lat) : startPoint;
+            const waypoints = validPoints.slice(0, -1).map(pt => new window.AMap.LngLat(pt.lng, pt.lat));
+            driving.search(startPoint, endPoint, waypoints, (status, result) => {
+                if (status === 'complete' && result.routes && result.routes.length > 0) {
+                    // 路线已自动渲染
+                } else {
+                    // 降级为实线
+                    const path = [ [baseLng, baseLat], ...validPoints.map(pt => [pt.lng, pt.lat]) ];
+                    const polyline = new window.AMap.Polyline({
+                        path,
+                        strokeColor: '#FF0000',
+                        strokeWeight: 6,
+                        strokeStyle: 'solid'
+                    });
+                    polyline.setMap(map);
+                }
+                // 渲染基地和所有点 marker
+                new window.AMap.Marker({
+                    position: [baseLng, baseLat],
+                    label: { content: `基地`, offset: new window.AMap.Pixel(0, -30) },
+                    icon: 'https://webapi.amap.com/theme/v1.3/markers/n/mark_b.png' 
+                }).setMap(map);
+                validPoints.forEach((pt,i)=>{
+                    new window.AMap.Marker({
+                        position: [pt.lng, pt.lat],
+                        label: { content: `${pt.name}<br/>第${i+1}站`, offset: new window.AMap.Pixel(0, -30) },
+                        icon: 'https://webapi.amap.com/theme/v1.3/markers/n/mark_b.png'
+                    }).setMap(map);
+                });
+            });
+            route.forEach(pt=>{
+                if(!pt.lng||!pt.lat){
+                    new window.AMap.Marker({
+                        position: [108.2972, 22.8065],
+                        label: { content: `${pt.name}<br/>无坐标`, offset: new window.AMap.Pixel(0, -30) },
+                        icon: 'https://webapi.amap.com/theme/v1.3/markers/n/mark_r.png'
+                    }).setMap(map);
+                }
+            });
+        };
+
+        // 表格与地图联动（筛选线路）
+        const filterRoute = (idx) => {
+            currentRouteIdx.value = idx;
+            if(idx === 0) {
+                tableData.value = allRoutes.value.flat();
+                renderAllMarkers(allRoutes.value);
+            } else {
+                tableData.value = allRoutes.value[idx-1];
+                renderRoute(allRoutes.value[idx-1]);
+            }
+        };
+
+        // 地理编码失败点弹窗交互相关变量
+        const showRepairDialog = ref(false);
+        const repairRow = ref(null);
+        const repairAddress = ref('');
+        const repairLoading = ref(false);
+        const openRepairDialog = (row) => {
+            repairRow.value = row;
+            repairAddress.value = row.address || row.name || '';
+            showRepairDialog.value = true;
+        };
+        const doRepairGeocode = async () => {
+            repairLoading.value = true;
+            const res = await fetch('/api/geocode', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ address: repairAddress.value })
+            });
+            const data = await res.json();
+            if(data.success && data.lng && data.lat) {
+                repairRow.value.lng = data.lng;
+                repairRow.value.lat = data.lat;
+                progressMsg.value = '地理编码修复成功';
+                showRepairDialog.value = false;
+            } else {
+                progressMsg.value = '地理编码修复失败：' + (data.msg || '未查到坐标');
+            }
+            repairLoading.value = false;
+        };
+        const batchRepairGeocode = async () => {
+            const failedPoints = tableData.value.filter(row => !row.lng || !row.lat);
+            if (failedPoints.length === 0) {
+                progressMsg.value = '无需修复，所有点均有坐标';
+                return;
+            }
+            let successCount = 0;
+            let failCount = 0;
+            for (let i = 0; i < failedPoints.length; i++) {
+                progressMsg.value = `正在修复第${i+1}/${failedPoints.length}个...`;
+                const res = await fetch('/api/geocode', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ address: failedPoints[i].address || failedPoints[i].name })
+                });
+                const data = await res.json();
+                if (data.success && data.lng && data.lat) {
+                    failedPoints[i].lng = data.lng;
+                    failedPoints[i].lat = data.lat;
+                    successCount++;
+                } else {
+                    failCount++;
+                }
+            }
+            progressMsg.value = `批量修复完成，成功${successCount}个，失败${failCount}个`;
+            renderAllMarkers(allRoutes.value.length ? allRoutes.value : [tableData.value]);
+        };
+        const rowClassName = (row) => {
+            return (!row.lng || !row.lat) ? 'row-geocode-fail' : '';
+        };
+        const recommendRouteCount = async () => {
+            progressMsg.value = '正在分析推荐线路数...';
+            const validPoints = tableData.value.filter(row => row.lng && row.lat);
+            if (validPoints.length < 2) {
+                progressMsg.value = '有效点数过少，无法推荐线路数';
+                return;
+            }
+            const response = await fetch('/api/recommend_route_count', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ points: validPoints })
+            });
+            const result = await response.json();
+            if(result.success && result.recommend_count) {
+                params.value.routeCount = result.recommend_count;
+                progressMsg.value = `推荐线路数：${result.recommend_count}`;
+            } else {
+                progressMsg.value = '推荐失败';
+            }
+        };
+        return {
+            showParam, balancePeople, progressMsg, tableData, allRoutes, currentRouteIdx, params,
+            handleUpload, saveParams, startPlan, planRoute, exportData, renderAllMarkers, renderRoute, filterRoute, doExport, downloadTemplate,
+            showRepairDialog, repairAddress, repairLoading, openRepairDialog, doRepairGeocode, rowClassName,
+            batchRepairGeocode, recommendRouteCount, step, stepDisplay, nextStep, goToGeocodeStep, geocodeProgress
+        };
+    },
+    mounted() {
+        // 修正 setup 作用域变量在 mounted 中的访问方式
+        const vm = this;
+        // 通过 app._context.provides 获取 setup 变量
+        let initMapFn = null;
+        try {
+            initMapFn = vm.$.setupState.initMap;
+        } catch(e) {}
+        if (!initMapFn) {
+            // 兼容 Vue3 直接访问 setupState
+            initMapFn = app._context.provides.initMap;
+        }
+        if (window.AMap && window.AMap.Map) {
+            if (typeof initMapFn === 'function') initMapFn();
+        } else {
+            fetch('/api/amap-key')
+                .then(res => res.json())
+                .then(data => {
+                    const amapKey = data.key;
+                    const script = document.createElement('script');
+                    script.src = `https://webapi.amap.com/maps?v=2.0&key=${amapKey}&plugin=AMap.Marker,AMap.Polyline,AMap.Driving`;
+                    script.onload = () => {
+                        if (typeof initMapFn === 'function') initMapFn();
+                    };
+                    document.body.appendChild(script);
+                })
+                .catch(() => {
+                    console.error('无法获取AMAP_KEY');
+                });
+        }
+    }
+});
+app.use(ElementPlus.default);
+app.mount('#app');
+</script>
+</body>
+</html>
